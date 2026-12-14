@@ -95,7 +95,7 @@ def main():
     # restriction and all liberation/privacy patches intact.
     p = replace(p, "# Fail on use of prebuilt binary\nsed -i 's|https://github.com|hxxps://github.com|' python/mozboot/mozboot/android.py\n", "")
     p = replace(p, 'ac_add_options --with-java-bin-path="/usr/lib/jvm/java-25-openjdk-amd64/bin"', 'ac_add_options --with-java-bin-path="$JAVA_HOME/bin"')
-    p = replace(p, 'ac_add_options --with-wasi-sysroot="$wasi/build/sysroot/install/share/wasi-sysroot"', 'ac_add_options --with-wasi-sysroot="$MOZBUILD_STATE_PATH/sysroot-wasm32-wasi"\nac_add_options --with-libclang-path="$MOZBUILD_STATE_PATH/clang/lib"\nac_add_options --with-clang-path="$MOZBUILD_STATE_PATH/clang/bin"')
+    p = replace(p, 'ac_add_options --with-wasi-sysroot="$wasi/build/sysroot/install/share/wasi-sysroot"', 'ac_add_options --with-wasi-sysroot="$MOZBUILD_STATE_PATH/sysroot-wasm32-wasi"\nac_add_options --with-libclang-path="$MOZBUILD_STATE_PATH/clang/lib"')
     for binary in ("clang", "clang++", "llvm-strip"):
         p = replace(p, f'$llvm/build/stage1/clang/bin/{binary}"', f'$MOZBUILD_STATE_PATH/clang/bin/{binary}"')
     p = replace(p, "mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj", "mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj\nmk_add_options MOZ_MAKE_FLAGS=-j2")
