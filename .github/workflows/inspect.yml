@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, 'experiment/fennec-162']
     paths: ['upstream/**', 'scripts/inspect_upstream.py', '.github/workflows/inspect.yml']
   workflow_dispatch:
 permissions:
