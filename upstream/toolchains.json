@@ -1,0 +1,32 @@
+{
+  "note": "Binary Clang and WASI artifacts previously pinned by cifrolis; compatibility with Fennec 162 is under test. cbindgen is retrieved through Mozilla mach artifact toolchain, never compiled.",
+  "archives": [
+    {
+      "name": "clang",
+      "filename": "clang.tar.zst",
+      "directory": "clang",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/FW7ukxkQRXyZoroFTtCwBQ/artifacts/public/build/clang.tar.zst",
+      "size_bytes": 457861052,
+      "algorithm": "sha256",
+      "digest": "bd573a41efd0d892523afd642b6a67255c60bfa6641b36de40bfabcb3b02afa6",
+      "checksum_source": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/FW7ukxkQRXyZoroFTtCwBQ/artifacts/public/chain-of-trust.json",
+      "download_checksum_verified_in_original_build": true,
+      "version": "22.1.6",
+      "upstream_project": "mozilla-esr153",
+      "upstream_revision": "27c5c8e609553e240e7eee6fdde15748f48a7798",
+      "note": "Official Mozilla Clang 22 artifact selected after the source-derived stable158 cache index returned HTTP404."
+    },
+    {
+      "name": "wasi",
+      "filename": "sysroot-wasm32-wasi.tar.zst",
+      "directory": "sysroot-wasm32-wasi",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/SirUGMldT3uoFtKn74I9WQ/artifacts/public/build/sysroot-wasm32-wasi.tar.zst",
+      "size_bytes": 11909224,
+      "algorithm": "sha256",
+      "digest": "6d3fba5824b0c83c2115464dd18e5feb4d2d0c3092d4ad52add3be7e42addd7d",
+      "checksum_source": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/SirUGMldT3uoFtKn74I9WQ/artifacts/public/chain-of-trust.json",
+      "download_checksum_verified_in_original_build": true,
+      "cache_index": "gecko.cache.level-3.toolchains.v3.sysroot-wasm32-wasi-clang-22.hash.fe39c95acf0175e6e748f4108cc29c473fb14153cfa31ec490896e2460d61a80"
+    }
+  ]
+}

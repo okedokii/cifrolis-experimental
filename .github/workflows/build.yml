@@ -1,0 +1,128 @@
+name: Build Fennec with binary toolchain
+on:
+  push:
+    branches: ['experiment/fennec-162']
+    paths: ['scripts/**', 'upstream/**', 'patches/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fennec-baseline
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+            25.0.5+8.0.LTS
+      - name: Install host packages
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/swift /opt/hostedtoolcache/CodeQL
+          docker image prune --all --force
+          sudo apt-get update
+          sudo apt-get install -y cmake make m4 pkg-config python3-venv tcl gyp ninja-build bzip2 libffi-dev libsqlite3-dev binutils-dev libssl-dev libxml2-dev zlib1g-dev nodejs terser nasm zstd unzip zip patch libasound2-dev libgtk-3-dev libdbus-glib-1-dev libxt-dev
+          python -m pip install --only-binary=:all: PyYAML==6.0.2
+          df -h
+      - name: Set isolated Android SDK and build paths
+        run: |
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "FENNEC_WORK=$RUNNER_TEMP/fennec-work" >> "$GITHUB_ENV"
+      - name: Install binary Android SDK and NDK
+        run: |
+          set -euxo pipefail
+          # Bootstrap the exact cmdline-tools revision from Firefox 162.
+          # The hosted image need not have sdkmanager in PATH.
+          archive="$RUNNER_TEMP/commandlinetools-linux-16111833_latest.zip"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 --proto '=https' -o "$archive" \
+            https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip
+          unzip -q "$archive" -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/23.0"
+          rm "$archive"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/23.0/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --version
+          (set +o pipefail; yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses)
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'build-tools;37.0.0' 'platform-tools' 'platforms;android-37.2' 'platforms;android-36.1' 'ndk;30.0.16248370' 'ndk;29.0.14206865'
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -f "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar"
+          test -f "$ANDROID_HOME/ndk/30.0.16248370/source.properties"
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          df -h
+      - name: Reserve memory and check disk budget
+        run: |
+          set -euxo pipefail
+          free -h
+          df -h "$RUNNER_TEMP"
+          # Hosted Linux runners can have very small default swap.
+          # Add swap only if total available swap is below 8 GiB.
+          if (( $(awk '/SwapTotal:/ {print $2}' /proc/meminfo) < 8 * 1024 * 1024 )); then
+            sudo fallocate -l 8G /mnt/fennec-build.swap
+            sudo chmod 600 /mnt/fennec-build.swap
+            sudo mkswap /mnt/fennec-build.swap
+            sudo swapon /mnt/fennec-build.swap
+          fi
+          free -h
+          python -c 'import shutil, os; free = shutil.disk_usage(os.environ["RUNNER_TEMP"]).free; print(f"Free disk: {free / 2**30:.1f} GiB"); assert free >= 45 * 2**30, "Insufficient disk space for Gecko (45 GiB conservative minimum)"'
+      - name: Compile only browser components
+        run: |
+          set -o pipefail
+          chmod +x scripts/gradle
+          mkdir -p audit
+          bash scripts/watch_resources.sh > >(tee audit/resources.log) 2>&1 &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          bash scripts/build.sh 2>&1 | tee audit/build.log
+      - name: Record failure diagnostics
+        if: always()
+        run: |
+          mkdir -p audit
+          {
+            free -h
+            df -h
+            cat /sys/fs/cgroup/memory.events || true
+            sudo dmesg -T | tail -n 150 || true
+          } > audit/final-resources.log 2>&1
+          cat audit/final-resources.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-diagnostics
+          path: |
+            audit/*.log
+            ${{ env.FENNEC_WORK }}/srclib/MozFennec/obj/config.log
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: fennec-arm64-unsigned
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adapted-recipe
+          path: |
+            audit/resolved-lock.json
+            ${{ env.FENNEC_WORK }}/sources.json
+            ${{ env.FENNEC_WORK }}/fennecbuild/prebuild.sh
+            ${{ env.FENNEC_WORK }}/fennecbuild/build.sh
+            ${{ env.FENNEC_WORK }}/srclib/MozFennec/mozconfig
+          retention-days: 7
+          if-no-files-found: warn

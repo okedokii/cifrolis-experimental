@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Use the Gradle binary distribution declared by the current source project."""
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import urllib.request
+import zipfile
+
+cwd = Path.cwd()
+properties = next((p / "gradle/wrapper/gradle-wrapper.properties" for p in (cwd, *cwd.parents) if (p / "gradle/wrapper/gradle-wrapper.properties").is_file()), None)
+if properties is None:
+    properties = Path(os.environ["FENNEC_WORK"]) / "srclib/MozFennec/gradle/wrapper/gradle-wrapper.properties"
+data = dict(line.split("=", 1) for line in properties.read_text().splitlines() if "=" in line and not line.startswith("#"))
+url = data["distributionUrl"].replace(r"\:", ":")
+match = re.fullmatch(r"https://services\.gradle\.org/distributions/(gradle-([0-9.]+)-(?:bin|all)\.zip)", url)
+if not match:
+    raise ValueError(f"Unreviewed Gradle distribution {url}")
+name, version = match.groups()
+root = Path(os.environ["FENNEC_WORK"]) / "gradle-distributions"
+root.mkdir(exist_ok=True)
+binary = root / f"gradle-{version}/bin/gradle"
+if not binary.is_file():
+    digest = data.get("distributionSha256Sum")
+    if not digest:
+        with urllib.request.urlopen(url + ".sha256", timeout=60) as response:
+            digest = response.read().decode().strip()
+    if not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
+        raise ValueError("Invalid Gradle checksum")
+    archive = root / name
+    subprocess.run(["curl", "-fL", "--retry", "3", "-o", str(archive), url], check=True)
+    with archive.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != digest.lower():
+            raise ValueError("Gradle checksum mismatch")
+    subprocess.run(["unzip", "-q", str(archive), "-d", str(root)], check=True)
+    archive.unlink()
+env = os.environ.copy()
+env["JAVA_HOME"] = env["JAVA_HOME_25_X64"] if int(version.split(".")[0]) >= 9 else env["JAVA_HOME_21_X64"]
+env["PATH"] = env["JAVA_HOME"] + "/bin:" + env["PATH"]
+os.execve(binary, [str(binary), *os.sys.argv[1:]], env)
