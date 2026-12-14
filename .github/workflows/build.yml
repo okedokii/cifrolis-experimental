@@ -35,15 +35,34 @@ jobs:
           sudo apt-get install -y cmake make m4 pkg-config python3-venv tcl gyp ninja-build bzip2 libffi-dev libsqlite3-dev binutils-dev libssl-dev libxml2-dev zlib1g-dev nodejs terser nasm zstd unzip zip patch libasound2-dev libgtk-3-dev libdbus-glib-1-dev libxt-dev
           python -m pip install --only-binary=:all: PyYAML==6.0.2
           df -h
+      - name: Set isolated Android SDK and build paths
+        run: |
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "FENNEC_WORK=$RUNNER_TEMP/fennec-work" >> "$GITHUB_ENV"
       - name: Install binary Android SDK and NDK
         run: |
-          sdkmanager=$(command -v sdkmanager)
+          set -euxo pipefail
+          # Bootstrap the exact cmdline-tools revision from Firefox 162.
+          # The hosted image need not have sdkmanager in PATH.
+          archive="$RUNNER_TEMP/commandlinetools-linux-16111833_latest.zip"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 --proto '=https' -o "$archive" \
+            https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip
+          unzip -q "$archive" -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/23.0"
+          rm "$archive"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/23.0/bin/sdkmanager"
           test -x "$sdkmanager"
-          # Retain SDK manager, remove unrelated large preinstalled NDKs/images.
-          sudo rm -rf "$ANDROID_HOME/ndk" "$ANDROID_HOME/system-images" "$ANDROID_HOME/emulator"
-          yes | "$sdkmanager" --licenses >/dev/null || test "${PIPESTATUS[1]}" = 0
-          "$sdkmanager" 'build-tools;37.0.0' 'cmdline-tools;23.0' 'platform-tools' 'platforms;android-37.2' 'platforms;android-36.1' 'ndk;30.0.16248370' 'ndk;29.0.14206865'
-          echo "FENNEC_WORK=$RUNNER_TEMP/fennec-work" >> "$GITHUB_ENV"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --version
+          (set +o pipefail; yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses)
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'build-tools;37.0.0' 'platform-tools' 'platforms;android-37.2' 'platforms;android-36.1' 'ndk;30.0.16248370' 'ndk;29.0.14206865'
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -f "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          test -f "$ANDROID_HOME/platforms/android-36.1/android.jar"
+          test -f "$ANDROID_HOME/ndk/30.0.16248370/source.properties"
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          df -h
       - name: Compile only browser components
         run: |
           chmod +x scripts/gradle
