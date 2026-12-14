@@ -46,8 +46,21 @@ def checkout(name, ref):
     destination.mkdir()
     run("git", "init", "-q", cwd=destination)
     run("git", "remote", "add", "origin", url, cwd=destination)
-    run("git", "fetch", "--depth=1", "origin", ref, cwd=destination)
+    # Recipe references are either exact commits or release tags. Fetch tags
+    # into the local tag namespace: microG derives Maven versions with
+    # git describe and git rev-list, which require a real refs/tags entry.
+    is_commit = bool(re.fullmatch(r"[a-f0-9]{40}", ref))
+    fetch_ref = ref if is_commit else f"refs/tags/{ref}:refs/tags/{ref}"
+    run("git", "fetch", "--depth=1", "origin", fetch_ref, cwd=destination)
     run("git", "checkout", "--detach", "FETCH_HEAD", cwd=destination)
+    if not is_commit:
+        run("git", "describe", "--tags", "--exact-match", "HEAD", cwd=destination)
+    if name == "gmscore":
+        tag = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0", "--match=v[0-9]*"], cwd=destination, text=True).strip()
+        count = subprocess.check_output(["git", "rev-list", "--count", f"{tag}..HEAD"], cwd=destination, text=True).strip()
+        if tag != ref or count != "0":
+            raise ValueError(f"Unexpected microG version metadata: {tag}, {count}")
+        run("git", "show-ref", "--abbrev=7", "--head", "HEAD", cwd=destination)
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=destination, text=True).strip()
     if re.fullmatch(r"[a-f0-9]{40}", ref) and sha != ref:
         raise ValueError(f"Source commit mismatch {name}")
