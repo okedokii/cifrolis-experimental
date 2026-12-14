@@ -4,5 +4,7 @@
   "architecture": "arm64-v8a",
   "fennecbuild_repository": "https://gitlab.com/relan/fennecbuild.git",
   "fennecbuild_commit": "b065c1071a5f2c7fa87f102fcba385d82681467f",
-  "fdroiddata_repository": "https://gitlab.com/fdroid/fdroiddata.git"
+  "fdroiddata_repository": "https://gitlab.com/fdroid/fdroiddata.git",
+  "fdroiddata_commit": "416554c16bf1e349a356c6ae1595774bbae003e9",
+  "recipe_sha256": "c71e8921662a805a3f527dd3b2ad6d51ac937852ba08bcd6658c6923230b97c4"
 }

@@ -26,12 +26,14 @@ def fetch(url, destination):
     return hashlib.sha256(data).hexdigest()
 
 def main():
-    revision = run("git", "ls-remote", LOCK["fdroiddata_repository"], "refs/heads/master").split()[0]
+    revision = LOCK["fdroiddata_commit"]
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Invalid fdroiddata revision")
     base = f"https://gitlab.com/fdroid/fdroiddata/-/raw/{revision}"
     recipe_file = OUT / "recipe.yml"
     recipe_hash = fetch(f"{base}/metadata/{APP}.yml", recipe_file)
+    if recipe_hash != LOCK["recipe_sha256"]:
+        raise ValueError("Pinned recipe checksum mismatch")
     recipe = yaml.safe_load(recipe_file.read_text())
     matches = [b for b in recipe["Builds"] if int(b["versionCode"]) == LOCK["version_code"]]
     if len(matches) != 1:
