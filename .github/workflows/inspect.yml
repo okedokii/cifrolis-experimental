@@ -13,7 +13,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install --only-binary=:all: PyYAML==6.0.2
+      - run: |
+          python -m pip install --only-binary=:all: PyYAML==6.0.2
       - name: Retrieve and inspect upstream (no compilation)
         run: python -u scripts/inspect_upstream.py audit
       - name: Upload source and recipe inventory
