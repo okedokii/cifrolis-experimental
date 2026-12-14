@@ -26,7 +26,7 @@ jobs:
           java-version: |
             17
             21
-            25.0.5+8
+            25.0.5+8.0.LTS
       - name: Install host packages
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/swift /opt/hostedtoolcache/CodeQL
