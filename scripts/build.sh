@@ -7,6 +7,9 @@ export MOZ_DISABLE_TELEMETRY=1
 export MACH_NO_INTERACTIVE=1
 export CARGO_INCREMENTAL=0
 export CARGO_BUILD_JOBS=1
+# The initial baseline deliberately uses no LTO, as in the main project's
+# resource-failure retry. The Rust patch also suppresses Gecko's explicit -Clto.
+export FENNEC_LTO=none
 export CARGO_PROFILE_RELEASE_LTO=false
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 export PYTHONUNBUFFERED=1
@@ -24,6 +27,7 @@ cat > "$GRADLE_USER_HOME/gradle.properties" <<EOF
 org.gradle.jvmargs=-Xmx4g -Xms256m -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC
 org.gradle.daemon=false
 org.gradle.parallel=false
+org.gradle.tooling.parallel=false
 org.gradle.workers.max=2
 kotlin.compiler.execution.strategy=in-process
 org.gradle.java.installations.paths=$JAVA_HOME_17_X64,$JAVA_HOME_21_X64,$JAVA_HOME_25_X64
@@ -65,6 +69,12 @@ export PATH="$(dirname "$CBINDGEN"):$PATH"
 cbindgen --version
 cd "$FENNEC_WORK/fennecbuild"
 bash -x prebuild.sh 162.0.0 1620020
+# Apply only after all official Fennec patches; reject fuzzy context matches.
+(
+    cd "$FENNEC_WORK/srclib/MozFennec"
+    patch --batch --forward --fuzz=0 --dry-run -p1 < "$ROOT/patches/rust-thinlto.patch"
+    patch --batch --forward --fuzz=0 -p1 < "$ROOT/patches/rust-thinlto.patch"
+)
 bash -x build.sh
 shopt -s nullglob
 apks=("$FENNEC_WORK"/srclib/MozFennec/obj/gradle/build/mobile/android/fenix/app/outputs/apk/release/app-*-release-unsigned.apk)

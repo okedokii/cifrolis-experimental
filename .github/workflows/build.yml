@@ -2,13 +2,13 @@ name: Build Fennec with binary toolchain
 on:
   push:
     branches: ['experiment/fennec-162']
-    paths: ['scripts/**', 'upstream/**', '.github/workflows/build.yml']
+    paths: ['scripts/**', 'upstream/**', 'patches/**', '.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: fennec-baseline
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
