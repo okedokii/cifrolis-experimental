@@ -1,11 +1,5 @@
 name: Inspect pinned Fennec
-on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main, 'experiment/fennec-162']
-    paths: ['upstream/**', 'scripts/inspect_upstream.py', '.github/workflows/inspect.yml']
-  workflow_dispatch:
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
