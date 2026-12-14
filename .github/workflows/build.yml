@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: fennec-baseline
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -63,10 +63,50 @@ jobs:
           test -f "$ANDROID_HOME/ndk/30.0.16248370/source.properties"
           test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
           df -h
+      - name: Reserve memory and check disk budget
+        run: |
+          set -euxo pipefail
+          free -h
+          df -h "$RUNNER_TEMP"
+          # Hosted Linux runners can have very small default swap.
+          # Add swap only if total available swap is below 8 GiB.
+          if (( $(awk '/SwapTotal:/ {print $2}' /proc/meminfo) < 8 * 1024 * 1024 )); then
+            sudo fallocate -l 8G /mnt/fennec-build.swap
+            sudo chmod 600 /mnt/fennec-build.swap
+            sudo mkswap /mnt/fennec-build.swap
+            sudo swapon /mnt/fennec-build.swap
+          fi
+          free -h
+          python -c 'import shutil, os; free = shutil.disk_usage(os.environ["RUNNER_TEMP"]).free; print(f"Free disk: {free / 2**30:.1f} GiB"); assert free >= 45 * 2**30, "Insufficient disk space for Gecko (45 GiB conservative minimum)"'
       - name: Compile only browser components
         run: |
+          set -o pipefail
           chmod +x scripts/gradle
-          bash scripts/build.sh
+          mkdir -p audit
+          bash scripts/watch_resources.sh > >(tee audit/resources.log) 2>&1 &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          bash scripts/build.sh 2>&1 | tee audit/build.log
+      - name: Record failure diagnostics
+        if: always()
+        run: |
+          mkdir -p audit
+          {
+            free -h
+            df -h
+            cat /sys/fs/cgroup/memory.events || true
+            sudo dmesg -T | tail -n 150 || true
+          } > audit/final-resources.log 2>&1
+          cat audit/final-resources.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-diagnostics
+          path: |
+            audit/*.log
+            ${{ env.FENNEC_WORK }}/srclib/MozFennec/obj/config.log
+          retention-days: 7
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: success()
         with:

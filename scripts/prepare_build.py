@@ -98,7 +98,7 @@ def main():
     p = replace(p, 'ac_add_options --with-wasi-sysroot="$wasi/build/sysroot/install/share/wasi-sysroot"', 'ac_add_options --with-wasi-sysroot="$MOZBUILD_STATE_PATH/sysroot-wasm32-wasi"\nac_add_options --with-libclang-path="$MOZBUILD_STATE_PATH/clang/lib"')
     for binary in ("clang", "clang++", "llvm-strip"):
         p = replace(p, f'$llvm/build/stage1/clang/bin/{binary}"', f'$MOZBUILD_STATE_PATH/clang/bin/{binary}"')
-    p = replace(p, "mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj", "mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj\nmk_add_options MOZ_MAKE_FLAGS=-j2")
+    p = replace(p, "mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj", "ac_add_options --disable-debug-symbols\nac_add_options --disable-lto\nac_add_options RUSTC_OPT_LEVEL=2\nmk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj\nmk_add_options MOZ_MAKE_FLAGS=-j1")
     pre.write_text(p)
     b = build.read_text()
     b = cut(b, "# Set up Android SDK for GeckoView\n", "# Build microG libraries\n", """# SDK, Rust, cbindgen, Clang and WASI are supplied as binaries.
@@ -108,6 +108,7 @@ command -v cbindgen
 cbindgen --version
 
 """)
+    b = replace(b, './mach build\n', './mach build -j1\n')
     b = replace(b, '/usr/lib/jvm/java-21-openjdk-amd64', '$JAVA_HOME_21_X64')
     b = replace(b, '/usr/lib/jvm/java-17-openjdk-amd64', '$JAVA_HOME_17_X64')
     # F-Droid builds the A-S browser libraries from source; CI=true would
