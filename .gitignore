@@ -1,0 +1,5 @@
+audit/
+work/
+dist/
+__pycache__/
+*.apk
